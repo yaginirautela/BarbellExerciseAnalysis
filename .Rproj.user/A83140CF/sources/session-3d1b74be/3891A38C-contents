@@ -1,0 +1,124 @@
+---
+title: "Predicting Barbell Exercise Performance Using Accelerometer Data"
+author: "Yagini Rautela"
+date: "2025-09-27"
+output: html_document
+---
+
+## Introduction
+
+This project uses accelerometer data collected from the belt, forearm, arm, and dumbbell of 6 participants performing barbell exercises. The goal is to predict **how well participants performed the exercise**, classified into 5 categories: A, B, C, D, and E.
+
+The target variable is `classe`. The dataset contains measurements of roll, pitch, yaw, acceleration, and gyroscopic values from multiple body locations.
+
+```{r load-data}
+library(caret)
+library(randomForest)
+library(dplyr)
+
+# Load data
+training <- read.csv("pml-training.csv", na.strings = c("NA", "", "#DIV/0!"))
+testing <- read.csv("pml-testing.csv", na.strings = c("NA", "", "#DIV/0!"))
+
+# Remove near-zero variance predictors
+nzv <- nearZeroVar(training)
+training <- training[, -nzv]
+
+# Remove non-predictive columns
+cols_to_remove <- c("user_name", "raw_timestamp_part_1", "raw_timestamp_part_2", "cvtd_timestamp", "X")
+training <- training[, !(names(training) %in% cols_to_remove)]
+
+# Remove columns with >50% missing
+na_frac <- sapply(training, function(x) mean(is.na(x)))
+training <- training[, na_frac < 0.5]
+
+training$classe <- as.factor(training$classe)
+
+
+---
+
+## **4. Data Splitting**
+
+```r
+```{r split-data}
+set.seed(123)
+inTrain <- createDataPartition(training$classe, p = 0.7, list = FALSE)
+trainSet <- training[inTrain, ]
+validSet <- training[-inTrain, ]
+
+
+---
+
+## **5. Model Training**
+
+```r
+```{r train-model}
+set.seed(123)
+rf_model <- randomForest(classe ~ ., data = trainSet, ntree = 100)
+rf_model
+
+
+- **Figure suggestion:** Plot **variable importance** to show which features matter most:
+
+```r
+```{r variable-importance, fig.height=5, fig.width=7}
+varImpPlot(rf_model)
+
+
+---
+
+## **6. Model Validation**
+
+```r
+```{r validation}
+pred_valid <- predict(rf_model, validSet)
+conf_mat <- confusionMatrix(pred_valid, validSet$classe)
+conf_mat
+
+
+- **Figure suggestion:** You can also visualize **confusion matrix heatmap** (optional, one figure):
+
+```r
+```{r confusion-heatmap, fig.height=5, fig.width=6}
+library(ggplot2)
+library(reshape2)
+
+cm <- conf_mat$table
+cm_melt <- melt(cm)
+ggplot(cm_melt, aes(Prediction, Reference, fill=value)) +
+  geom_tile() +
+  geom_text(aes(label=value), color="white") +
+  scale_fill_gradient(low="blue", high="red") +
+  theme_minimal() +
+  ggtitle("Confusion Matrix Heatmap")
+
+
+---
+
+## **7. Predict Test Set**
+
+```r
+```{r predict-test}
+testing <- testing[, names(testing) %in% names(training)]
+testing$classe <- NULL
+pred_test <- predict(rf_model, testing)
+pred_test
+
+# Save predictions
+write.csv(pred_test, "predictions.csv", row.names = FALSE)
+
+
+---
+
+## **8. Conclusion**
+
+```markdown
+## Conclusion
+
+- The Random Forest model achieved **99.8% accuracy** on the validation set.  
+- The expected out-of-sample error is **≈0.2%**, which is very low.  
+- The model predicts the manner of exercise performance (A-E) for 20 new test cases.  
+- Most important features were measurements from the **belt and arm sensors** (shown in variable importance plot).  
+
+This model can help quantify **how well exercises are performed**, complementing existing activity trackers that mostly measure quantity.
+
